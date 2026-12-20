@@ -5,7 +5,9 @@
 //! pasek tytułu (CSD), wyszukiwarka, przełącznik motywu i wszystkie przykłady
 //! obsługują prawdziwe zdarzenia okna.
 
+use std::cell::RefCell;
 use std::error::Error;
+use std::rc::Rc;
 
 use libluna_core::{ButtonState, Event, KeyEvent, PointerButton, Rect, WindowEvent};
 use libluna_platform::{run as run_app, AppConfig, Frame};
@@ -44,11 +46,13 @@ pub fn run_widgets() -> Result<(), Box<dyn Error>> {
 fn run_docs() -> Result<(), Box<dyn Error>> {
     let settings = libluna_core::ThemeSettings::load();
     let preference = settings.preference();
-    let system_dark = std::env::var("LUNA_SYSTEM_DARK")
-        .map(|v| !v.is_empty() && v != "0")
-        .unwrap_or(false);
+    let system_dark = libluna_core::system_dark();
 
-    let config = AppConfig::new("Dokumentacja widgetów")
+    let i18n = Rc::new(RefCell::new(crate::i18n::from_config()));
+    let title = i18n.borrow().tr("Dokumentacja widgetów").to_owned();
+    let poll_i18n = Rc::clone(&i18n);
+    let config = AppConfig::new(title)
+        .poll(move || poll_i18n.borrow_mut().poll_config())
         .app_id("eu.paganlinux.Luna.Widgets")
         .initial_size(1200, 900)
         .settings(settings)
@@ -120,7 +124,7 @@ fn run_docs() -> Result<(), Box<dyn Error>> {
                         &theme,
                         frame.text,
                         se.position,
-                        se.dy * 60.0,
+                        se.notches_y() * 60.0,
                     );
                 }
                 Event::Key(ke) => {
